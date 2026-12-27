@@ -1,0 +1,20 @@
+[package]
+name = "vigia"
+version = "0.1.0"
+edition = "2021"
+description = "Monitor leve para Windows que ajuda a descobrir por que um PC desliga sozinho"
+license = "MIT"
+
+[dependencies]
+
+# Igual ao release, mas convive com o Vigia instalado (outro nome de instância).
+[profile.teste]
+inherits = "release"
+debug-assertions = true
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
