@@ -4,6 +4,7 @@ use std::ffi::c_void;
 use std::fs::OpenOptions;
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::process::Command;
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 
@@ -60,6 +61,7 @@ struct DadosIcone {
 #[link(name = "kernel32")]
 extern "system" {
     fn GetModuleHandleW(nome: *const u16) -> Handle;
+    fn GetSystemWindowsDirectoryW(nome: *mut u16, tamanho: u32) -> u32;
 }
 
 #[link(name = "user32")]
@@ -225,11 +227,20 @@ unsafe fn abrir_painel() {
     }
 }
 
-unsafe fn abrir_log() {
-    if let Some(log) = LOG.get() {
-        // Pelo Explorer, o editor abre sem herdar a permissão de administrador.
-        let (programa, log) = (wide("explorer.exe"), wide(&format!("\"{}\"", log.display())));
-        ShellExecuteW(null_mut(), null(), programa.as_ptr(), log.as_ptr(), null(), SW_SHOWNORMAL);
+/// Pasta do Windows informada pelo sistema. Variáveis como `windir` não servem aqui:
+/// qualquer programa do usuário pode alterá-las.
+fn pasta_do_windows() -> Option<PathBuf> {
+    let mut nome = [0u16; 260];
+    let n = unsafe { GetSystemWindowsDirectoryW(nome.as_mut_ptr(), nome.len() as u32) } as usize;
+    (n > 0 && n < nome.len()).then(|| String::from_utf16_lossy(&nome[..n]).into())
+}
+
+fn abrir_log() {
+    if let (Some(log), Some(windows)) = (LOG.get(), pasta_do_windows()) {
+        // Pelo Explorer, o editor abre sem herdar a permissão de administrador. O caminho
+        // completo impede que outro programa se passe por ele e herde essa permissão.
+        let explorer = windows.join("explorer.exe");
+        let _ = Command::new(explorer).arg(log).current_dir(windows).spawn();
     }
 }
 
@@ -293,6 +304,12 @@ mod testes {
     #[test]
     fn estrutura_tem_o_tamanho_do_windows() {
         assert_eq!(std::mem::size_of::<DadosIcone>(), 976);
+    }
+
+    #[test]
+    fn explorer_e_achado_pelo_caminho_completo() {
+        let explorer = pasta_do_windows().unwrap().join("explorer.exe");
+        assert!(explorer.is_absolute() && explorer.is_file());
     }
 
     #[test]
