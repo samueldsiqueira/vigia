@@ -13,7 +13,7 @@ const SUBIDA_GPU_TEMP: f32 = 8.0; // °C em 60 s (temperatura reage mais devagar
 const CONFIRMAR: u32 = 2; // amostras seguidas, para ignorar picos de 1 s
 const CALMARIA: u32 = 10; // segundos sem subida para encerrar o evento
 
-const CPU_QUENTE: f32 = 80.0; // °C
+pub const CPU_QUENTE: f32 = 80.0; // °C
 const REPETIR_QUENTE: u32 = 10; // segundos entre registros com a CPU quente
 
 #[derive(Clone, Copy, Default, Debug, PartialEq)]

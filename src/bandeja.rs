@@ -6,10 +6,11 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::Command;
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
-use crate::painel;
 use crate::sensores::{agora, wide};
+use crate::{painel, widget};
 
 pub type Handle = *mut c_void;
 
@@ -88,6 +89,7 @@ extern "system" {
     fn DestroyMenu(menu: Handle) -> i32;
     fn GetCursorPos(p: *mut [i32; 2]) -> i32;
     fn SetForegroundWindow(j: Handle) -> i32;
+    fn SetProcessDpiAwarenessContext(c: isize) -> i32;
 }
 
 #[link(name = "shell32")]
@@ -101,9 +103,9 @@ extern "system" {
 const WM_NULL: u32 = 0;
 const WM_ENDSESSION: u32 = 0x16;
 const WM_COMMAND: u32 = 0x111;
-const WM_LBUTTONDBLCLK: u32 = 0x203;
-const WM_RBUTTONUP: u32 = 0x205;
-const WM_ICONE: u32 = 0x8001;
+pub const WM_LBUTTONDBLCLK: u32 = 0x203;
+pub const WM_RBUTTONUP: u32 = 0x205;
+pub const WM_ICONE: u32 = 0x8001;
 const NIM_ADD: u32 = 0;
 const NIM_DELETE: u32 = 2;
 const NIF_MENSAGEM_ICONE_DICA: u32 = 1 | 2 | 4;
@@ -113,6 +115,8 @@ const SW_SHOWNORMAL: i32 = 1;
 const ABRIR_LOG: usize = 1;
 const FECHAR: usize = 2;
 const ABRIR_PAINEL: usize = 3;
+const WIDGET: usize = 4;
+const MF_CHECKED: u32 = 8;
 const LADO: i32 = 32;
 const NOME: &str = if cfg!(debug_assertions) { "VigiaTeste" } else { "VigiaBandeja" };
 
@@ -121,6 +125,11 @@ static LOG: OnceLock<PathBuf> = OnceLock::new();
 static BARRA_CRIADA: OnceLock<u32> = OnceLock::new();
 /// Pedido de outra cópia do programa para mostrar o painel.
 static PEDIDO: OnceLock<u32> = OnceLock::new();
+static MENU_ABERTO: AtomicBool = AtomicBool::new(false);
+
+pub fn menu_aberto() -> bool {
+    MENU_ABERTO.load(Ordering::Relaxed)
+}
 
 fn mensagem_pedido() -> u32 {
     *PEDIDO.get_or_init(|| unsafe { RegisterWindowMessageW(wide("VigiaAbrirPainel").as_ptr()) })
@@ -145,6 +154,8 @@ pub fn pedir_painel() -> bool {
 }
 
 unsafe fn rodar(mostrar: bool) {
+    // Nítido em qualquer escala. Precisa vir antes da primeira janela.
+    SetProcessDpiAwarenessContext(-4); // por monitor, v2
     let instancia = GetModuleHandleW(null());
     let nome = wide(NOME);
     let _ = BARRA_CRIADA.set(RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()));
@@ -172,6 +183,9 @@ unsafe fn rodar(mostrar: bool) {
         ChangeWindowMessageFilterEx(janela, m, 1, null_mut());
     }
     icone(janela, NIM_ADD);
+    if let Some(log) = LOG.get() {
+        widget::restaurar(instancia, janela, log);
+    }
     if mostrar {
         abrir_painel();
     }
@@ -191,6 +205,11 @@ unsafe extern "system" fn tratar(janela: Handle, msg: u32, w: usize, l: isize) -
         WM_COMMAND => match w & 0xffff {
             ABRIR_PAINEL => abrir_painel(),
             ABRIR_LOG => abrir_log(),
+            WIDGET => {
+                if let Some(log) = LOG.get() {
+                    widget::alternar(GetModuleHandleW(null()), janela, log);
+                }
+            }
             FECHAR => {
                 anotar("fechado pelo usuário");
                 icone(janela, NIM_DELETE);
@@ -210,13 +229,17 @@ unsafe extern "system" fn tratar(janela: Handle, msg: u32, w: usize, l: isize) -
 unsafe fn menu(janela: Handle) {
     let menu = CreatePopupMenu();
     AppendMenuW(menu, 0, ABRIR_PAINEL, wide("Abrir painel").as_ptr());
+    let marca = if widget::aberto() { MF_CHECKED } else { 0 };
+    AppendMenuW(menu, marca, WIDGET, wide("Mostrar widget").as_ptr());
     AppendMenuW(menu, 0, ABRIR_LOG, wide("Abrir log").as_ptr());
     AppendMenuW(menu, 0, FECHAR, wide("Fechar o monitor").as_ptr());
     let mut p = [0; 2];
     GetCursorPos(&mut p);
     // Sem o foco e o WM_NULL, o menu não some ao clicar fora dele.
     SetForegroundWindow(janela);
+    MENU_ABERTO.store(true, Ordering::Relaxed);
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, p[0], p[1], 0, janela, null());
+    MENU_ABERTO.store(false, Ordering::Relaxed);
     PostMessageW(janela, WM_NULL, 0, 0);
     DestroyMenu(menu);
 }

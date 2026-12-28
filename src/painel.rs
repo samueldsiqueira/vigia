@@ -34,19 +34,23 @@ pub fn publicar(a: Amostra, log_mudou: bool) {
     }
 }
 
+pub fn ultima() -> Option<Amostra> {
+    HISTORICO.lock().unwrap().back().copied()
+}
+
 // ---------------------------------------------------------------- Windows
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-struct Ret {
-    esq: i32,
-    topo: i32,
-    dir: i32,
-    base: i32,
+pub struct Ret {
+    pub esq: i32,
+    pub topo: i32,
+    pub dir: i32,
+    pub base: i32,
 }
 
 #[repr(C)]
-struct Pintura {
+pub struct Pintura {
     hdc: Handle,
     apagar: i32,
     area: Ret,
@@ -74,24 +78,23 @@ struct RastreioMouse {
 #[link(name = "user32")]
 #[rustfmt::skip]
 extern "system" {
-    fn PostMessageW(j: Handle, m: u32, w: usize, l: isize) -> i32;
-    fn RegisterClassW(c: *const ClasseJanela) -> u16;
-    fn CreateWindowExW(ex: u32, classe: *const u16, titulo: *const u16, estilo: u32,
+    pub fn PostMessageW(j: Handle, m: u32, w: usize, l: isize) -> i32;
+    pub fn RegisterClassW(c: *const ClasseJanela) -> u16;
+    pub fn CreateWindowExW(ex: u32, classe: *const u16, titulo: *const u16, estilo: u32,
         x: i32, y: i32, l: i32, a: i32, pai: Handle, menu: Handle, inst: Handle, p: *mut c_void) -> Handle;
-    fn DefWindowProcW(j: Handle, m: u32, w: usize, l: isize) -> isize;
-    fn ShowWindow(j: Handle, modo: i32) -> i32;
+    pub fn DefWindowProcW(j: Handle, m: u32, w: usize, l: isize) -> isize;
+    pub fn ShowWindow(j: Handle, modo: i32) -> i32;
     fn SetForegroundWindow(j: Handle) -> i32;
-    fn LoadCursorW(inst: Handle, nome: usize) -> Handle;
-    fn GetClientRect(j: Handle, r: *mut Ret) -> i32;
-    fn InvalidateRect(j: Handle, r: *const Ret, apagar: i32) -> i32;
-    fn BeginPaint(j: Handle, p: *mut Pintura) -> Handle;
-    fn EndPaint(j: Handle, p: *const Pintura) -> i32;
+    pub fn LoadCursorW(inst: Handle, nome: usize) -> Handle;
+    pub fn GetClientRect(j: Handle, r: *mut Ret) -> i32;
+    pub fn InvalidateRect(j: Handle, r: *const Ret, apagar: i32) -> i32;
+    pub fn BeginPaint(j: Handle, p: *mut Pintura) -> Handle;
+    pub fn EndPaint(j: Handle, p: *const Pintura) -> i32;
     fn DrawTextW(dc: Handle, t: *const u16, n: i32, r: *mut Ret, flags: u32) -> i32;
     fn FillRect(dc: Handle, r: *const Ret, pincel: Handle) -> i32;
-    fn GetDpiForWindow(j: Handle) -> u32;
-    fn GetDpiForSystem() -> u32;
-    fn SetProcessDpiAwarenessContext(c: isize) -> i32;
-    fn SetWindowPos(j: Handle, depois: Handle, x: i32, y: i32, l: i32, a: i32, flags: u32) -> i32;
+    pub fn GetDpiForWindow(j: Handle) -> u32;
+    pub fn GetDpiForSystem() -> u32;
+    pub fn SetWindowPos(j: Handle, depois: Handle, x: i32, y: i32, l: i32, a: i32, flags: u32) -> i32;
     fn TrackMouseEvent(t: *mut RastreioMouse) -> i32;
 }
 
@@ -101,7 +104,7 @@ extern "system" {
     fn CreateCompatibleDC(dc: Handle) -> Handle;
     fn CreateCompatibleBitmap(dc: Handle, l: i32, a: i32) -> Handle;
     fn SelectObject(dc: Handle, o: Handle) -> Handle;
-    fn DeleteObject(o: Handle) -> i32;
+    pub fn DeleteObject(o: Handle) -> i32;
     fn DeleteDC(dc: Handle) -> i32;
     fn BitBlt(d: Handle, x: i32, y: i32, l: i32, a: i32, o: Handle, ox: i32, oy: i32, rop: u32) -> i32;
     fn GetStockObject(i: i32) -> Handle;
@@ -133,39 +136,39 @@ extern "system" {
 
 #[link(name = "dwmapi")]
 extern "system" {
-    fn DwmSetWindowAttribute(j: Handle, atributo: u32, valor: *const i32, tamanho: u32) -> i32;
+    pub fn DwmSetWindowAttribute(j: Handle, atributo: u32, valor: *const i32, tamanho: u32) -> i32;
 }
 
-const WM_DESTROY: u32 = 0x02;
+pub const WM_DESTROY: u32 = 0x02;
 const WM_SIZE: u32 = 0x05;
-const WM_PAINT: u32 = 0x0F;
-const WM_ERASEBKGND: u32 = 0x14;
+pub const WM_PAINT: u32 = 0x0F;
+pub const WM_ERASEBKGND: u32 = 0x14;
 const WM_GETMINMAXINFO: u32 = 0x24;
 const WM_KEYDOWN: u32 = 0x100;
-const WM_MOUSEMOVE: u32 = 0x200;
-const WM_LBUTTONDOWN: u32 = 0x201;
+pub const WM_MOUSEMOVE: u32 = 0x200;
+pub const WM_LBUTTONDOWN: u32 = 0x201;
 const WM_MOUSEWHEEL: u32 = 0x20A;
 const WM_MOUSELEAVE: u32 = 0x2A3;
-const WM_DPICHANGED: u32 = 0x2E0;
-const WM_AMOSTRA: u32 = 0x8002;
+pub const WM_DPICHANGED: u32 = 0x2E0;
+pub const WM_AMOSTRA: u32 = 0x8002;
 const WS_OVERLAPPEDWINDOW: u32 = 0x00CF_0000;
 const CW_USEDEFAULT: i32 = i32::MIN;
 const DT_CENTRO: u32 = 1;
-const DT_DIREITA: u32 = 2;
+pub const DT_DIREITA: u32 = 2;
 const DT_BASE: u32 = 4 | 0x20 | 0x800 | 0x8000; // vcenter, uma linha, sem prefixo, reticências
 
 // ---------------------------------------------------------------- Aparência
 
 const FUNDO: u32 = 0x0B0B0B;
-const CARTAO: u32 = 0x191919;
+pub const CARTAO: u32 = 0x191919;
 const SELECAO: u32 = 0x303030;
 const GRADE: u32 = 0x303030;
 const EIXO: u32 = 0x474747;
-const TEXTO: u32 = 0xEFEFEF;
-const TEXTO_2: u32 = 0x9C9C9C;
+pub const TEXTO: u32 = 0xEFEFEF;
+pub const TEXTO_2: u32 = 0x9C9C9C;
 const COR_CPU: u32 = 0x338CED;
 const COR_GPU: u32 = 0xE76624;
-const AVISO: u32 = 0xFBB315;
+pub const AVISO: u32 = 0xFBB315;
 
 const LATERAL: i32 = 250;
 const ITEM: i32 = 54;
@@ -195,6 +198,38 @@ fn rgb(cor: u32) -> u32 {
     cor.swap_bytes() >> 8 // COLORREF é 0x00BBGGRR
 }
 
+pub unsafe fn criar_fonte(altura: i32, peso: i32) -> Handle {
+    let nome = wide("Segoe UI");
+    CreateFontW(-altura, 0, 0, 0, peso, 0, 0, 0, 1, 0, 0, 5, 0, nome.as_ptr())
+}
+
+pub unsafe fn escrever(dc: Handle, t: &str, mut r: Ret, fonte: Handle, cor: u32, alinhar: u32) {
+    SelectObject(dc, fonte);
+    SetTextColor(dc, rgb(cor));
+    let t: Vec<u16> = t.encode_utf16().collect();
+    DrawTextW(dc, t.as_ptr(), t.len() as i32, &mut r, DT_BASE | alinhar);
+}
+
+pub unsafe fn preencher(dc: Handle, r: Ret, cor: u32) {
+    SetDCBrushColor(dc, rgb(cor));
+    FillRect(dc, &r, GetStockObject(18)); // DC_BRUSH
+}
+
+/// Desenha fora da tela e copia de uma vez, para não piscar.
+pub unsafe fn fora_da_tela(tela: Handle, r: Ret, desenhar: impl FnOnce(Handle)) {
+    let dc = CreateCompatibleDC(tela);
+    let imagem = CreateCompatibleBitmap(tela, r.dir, r.base);
+    // 13 é a fonte padrão: serve só para soltar as nossas no fim.
+    let (antiga, fonte) = (SelectObject(dc, imagem), GetStockObject(13));
+    SetBkMode(dc, 1);
+    desenhar(dc);
+    BitBlt(tela, 0, 0, r.dir, r.base, dc, 0, 0, 0x00CC_0020);
+    SelectObject(dc, fonte);
+    SelectObject(dc, antiga);
+    DeleteObject(imagem);
+    DeleteDC(dc);
+}
+
 struct Painel {
     janela: Handle,
     log: PathBuf,
@@ -222,7 +257,6 @@ pub unsafe fn abrir(instancia: Handle, log: PathBuf) {
         SetForegroundWindow(aberta);
         return;
     }
-    SetProcessDpiAwarenessContext(-4); // por monitor, v2
     let nome = wide("VigiaPainel");
     let classe = ClasseJanela {
         estilo: 3, // redesenha ao mudar de tamanho
@@ -374,12 +408,9 @@ impl Painel {
 
     unsafe fn usar_dpi(&mut self, dpi: i32) {
         self.dpi = dpi;
-        let nome = wide("Segoe UI");
         for (i, (altura, peso)) in [(13, 400), (15, 600), (26, 600)].into_iter().enumerate() {
             DeleteObject(self.fontes[i]);
-            #[rustfmt::skip]
-            let f = CreateFontW(-self.px(altura), 0, 0, 0, peso, 0, 0, 0, 1, 0, 0, 5, 0, nome.as_ptr());
-            self.fontes[i] = f;
+            self.fontes[i] = criar_fonte(self.px(altura), peso);
         }
     }
 
@@ -481,16 +512,7 @@ impl Painel {
     // ------------------------------------------------------------ Desenho
 
     unsafe fn texto(&self, dc: Handle, t: &str, r: Ret, fonte: usize, cor: u32, alinhar: u32) {
-        SelectObject(dc, self.fontes[fonte]);
-        SetTextColor(dc, rgb(cor));
-        let t: Vec<u16> = t.encode_utf16().collect();
-        let mut r = r;
-        DrawTextW(dc, t.as_ptr(), t.len() as i32, &mut r, DT_BASE | alinhar);
-    }
-
-    unsafe fn preencher(&self, dc: Handle, r: Ret, cor: u32) {
-        SetDCBrushColor(dc, rgb(cor));
-        FillRect(dc, &r, GetStockObject(18)); // DC_BRUSH
+        escrever(dc, t, r, self.fontes[fonte], cor, alinhar);
     }
 
     unsafe fn cartao(&self, dc: Handle, r: Ret, cor: u32) {
@@ -506,28 +528,20 @@ impl Painel {
         if r.dir == 0 || r.base == 0 {
             return;
         }
-        // Desenha fora da tela e copia de uma vez, para não piscar.
-        let dc = CreateCompatibleDC(tela);
-        let imagem = CreateCompatibleBitmap(tela, r.dir, r.base);
-        let (antiga, fonte) = (SelectObject(dc, imagem), SelectObject(dc, self.fontes[0]));
-        SetBkMode(dc, 1);
-        self.preencher(dc, r, FUNDO);
-        self.pintar_lista(dc, r);
-        self.pintar_cabecalho(dc, r);
-        let serie = self.serie();
-        for (m, c) in METRICAS.iter().zip(self.cartoes()) {
-            self.pintar_metrica(dc, m, c, &serie);
-        }
-        BitBlt(tela, 0, 0, r.dir, r.base, dc, 0, 0, 0x00CC_0020);
-        SelectObject(dc, fonte);
-        SelectObject(dc, antiga);
-        DeleteObject(imagem);
-        DeleteDC(dc);
+        fora_da_tela(tela, r, |dc| {
+            preencher(dc, r, FUNDO);
+            self.pintar_lista(dc, r);
+            self.pintar_cabecalho(dc, r);
+            let serie = self.serie();
+            for (m, c) in METRICAS.iter().zip(self.cartoes()) {
+                self.pintar_metrica(dc, m, c, &serie);
+            }
+        });
     }
 
     unsafe fn pintar_lista(&self, dc: Handle, r: Ret) {
         let lateral = Ret { dir: self.px(LATERAL), ..r };
-        self.preencher(dc, lateral, CARTAO);
+        preencher(dc, lateral, CARTAO);
         let (linha, margem, topo) = (self.px(ITEM), self.px(14), self.px(TOPO_LISTA));
         let escolhido = self.indice();
         for i in 0..=self.subidas.len() {
@@ -560,7 +574,7 @@ impl Painel {
             self.texto(dc, &resumo, baixo, 0, if interrompida { AVISO } else { TEXTO_2 }, 0);
         }
         // Por último, para cobrir os itens que rolaram para cima.
-        self.preencher(dc, Ret { base: topo, ..lateral }, CARTAO);
+        preencher(dc, Ret { base: topo, ..lateral }, CARTAO);
         let titulo = Ret { esq: margem, topo: 0, dir: lateral.dir - margem, base: topo };
         let n = self.subidas.len();
         let t = if n == 0 { "Nenhuma subida ainda".into() } else { format!("Subidas registradas: {n}") };
@@ -621,7 +635,7 @@ impl Painel {
             let v = m.min + (teto - m.min) * parte;
             let y = py(v) as i32;
             let risco = Ret { esq: g.esq, topo: y, dir: g.dir, base: y + 1 };
-            self.preencher(dc, risco, if parte == 0.0 { EIXO } else { GRADE });
+            preencher(dc, risco, if parte == 0.0 { EIXO } else { GRADE });
             let marca = Ret { esq: c.esq, topo: y - self.px(9), dir: g.esq - self.px(8), base: y + self.px(9) };
             self.texto(dc, &format!("{v:.0}"), marca, 0, TEXTO_2, DT_DIREITA);
         }
@@ -642,7 +656,7 @@ impl Painel {
         let pos = |i: usize| g.esq as f32 + (i + desloca) as f32 * passo;
         if let Some(i) = foco {
             let x = pos(i) as i32;
-            self.preencher(dc, Ret { esq: x, topo: g.topo, dir: x + 1, base: g.base }, TEXTO_2);
+            preencher(dc, Ret { esq: x, topo: g.topo, dir: x + 1, base: g.base }, TEXTO_2);
         }
         let pontos: Vec<Option<[f32; 2]>> =
             valores.iter().enumerate().map(|(i, v)| v.map(|v| [pos(i), py(v)])).collect();

@@ -6,6 +6,7 @@ mod detector;
 mod painel;
 mod registro;
 mod sensores;
+mod widget;
 
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
@@ -142,5 +143,6 @@ fn main() {
             }
         }
         painel::publicar(a, log_mudou);
+        widget::atualizar();
     }
 }

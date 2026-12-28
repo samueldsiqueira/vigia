@@ -12,6 +12,7 @@ que as últimas leituras sobrevivam a uma queda de energia.
 
 - **Fica no ícone perto do relógio**, sem janela aberta. Dois cliques abrem o painel.
 - **Painel ao vivo** com os últimos 5 minutos. Passe o mouse para ver cada segundo.
+- **Widget sempre à frente**, opcional, com a temperatura da CPU e da GPU.
 - **Lista de subidas** gravadas. Clique em uma para rever os gráficos daquele momento.
 - **Destaca as subidas interrompidas**: se o registro parou no meio, o PC pode ter caído ali.
 - **Gasta pouco**: nos testes, cerca de 0,2% da CPU e 23 MB de memória.
@@ -57,8 +58,18 @@ Para atualizar, compile e rode o instalador de novo. O log é mantido.
 ## Uso
 
 Dois cliques no termômetro perto do relógio abrem o painel. Se ele não aparecer, veja na
-setinha **^**. O botão direito mostra as opções de abrir o log e fechar o monitor. Fechar a
-janela do painel não para o monitoramento.
+setinha **^**. O botão direito mostra as opções de ligar o widget, abrir o log e fechar o
+monitor. Fechar a janela do painel não para o monitoramento.
+
+### Widget
+
+No menu do ícone, **Mostrar widget** liga e desliga uma janelinha que fica à frente das
+outras com as temperaturas.
+
+- Arraste para mudar de lugar. A posição é lembrada, e ele volta sozinho com o Windows.
+- Dois cliques abrem o painel; o botão direito mostra o mesmo menu do ícone.
+- O número fica amarelo a partir de 80 °C.
+- Em jogos, use o modo **janela sem bordas**. Em tela cheia exclusiva, o jogo cobre o widget.
 
 ### Quando ele grava
 
@@ -121,6 +132,7 @@ confirmar o horário.
 | [`src/detector.rs`](src/detector.rs) | Decide o que é uma subida rápida |
 | [`src/registro.rs`](src/registro.rs) | Lê o log de volta para o painel |
 | [`src/painel.rs`](src/painel.rs) | Janela e gráficos (GDI e GDI+) |
+| [`src/widget.rs`](src/widget.rs) | Janelinha sempre à frente |
 | [`src/bandeja.rs`](src/bandeja.rs) | Ícone perto do relógio |
 
 De onde vem cada leitura:
