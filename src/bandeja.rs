@@ -116,7 +116,11 @@ const ABRIR_LOG: usize = 1;
 const FECHAR: usize = 2;
 const ABRIR_PAINEL: usize = 3;
 const WIDGET: usize = 4;
+/// Primeiro dos seis itens que o widget pode mostrar.
+const ITENS: usize = 10;
+const MF_GRAYED: u32 = 1;
 const MF_CHECKED: u32 = 8;
+const MF_POPUP: u32 = 0x10;
 const LADO: i32 = 32;
 const NOME: &str = if cfg!(debug_assertions) { "VigiaTeste" } else { "VigiaBandeja" };
 
@@ -210,6 +214,7 @@ unsafe extern "system" fn tratar(janela: Handle, msg: u32, w: usize, l: isize) -
                     widget::alternar(GetModuleHandleW(null()), janela, log);
                 }
             }
+            id @ ITENS..=15 => widget::trocar(id - ITENS),
             FECHAR => {
                 anotar("fechado pelo usuário");
                 icone(janela, NIM_DELETE);
@@ -229,8 +234,15 @@ unsafe extern "system" fn tratar(janela: Handle, msg: u32, w: usize, l: isize) -
 unsafe fn menu(janela: Handle) {
     let menu = CreatePopupMenu();
     AppendMenuW(menu, 0, ABRIR_PAINEL, wide("Abrir painel").as_ptr());
-    let marca = if widget::aberto() { MF_CHECKED } else { 0 };
+    let (marca, itens) = if widget::aberto() { (MF_CHECKED, 0) } else { (0, MF_GRAYED) };
     AppendMenuW(menu, marca, WIDGET, wide("Mostrar widget").as_ptr());
+    let (submenu, escolha) = (CreatePopupMenu(), widget::escolha());
+    for (i, m) in painel::METRICAS.iter().enumerate() {
+        let marca = if escolha >> i & 1 != 0 { MF_CHECKED } else { 0 };
+        AppendMenuW(submenu, marca, ITENS + i, wide(m.titulo).as_ptr());
+    }
+    // O submenu é destruído junto com o menu.
+    AppendMenuW(menu, MF_POPUP | itens, submenu as usize, wide("Widget mostra").as_ptr());
     AppendMenuW(menu, 0, ABRIR_LOG, wide("Abrir log").as_ptr());
     AppendMenuW(menu, 0, FECHAR, wide("Fechar o monitor").as_ptr());
     let mut p = [0; 2];

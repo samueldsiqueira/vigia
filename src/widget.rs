@@ -1,4 +1,4 @@
-//! Janelinha sempre à frente com as temperaturas. Só redesenha quando um número muda.
+//! Janelinha sempre à frente com as leituras escolhidas no menu. Só redesenha quando um número muda.
 
 use std::cell::RefCell;
 use std::fs;
@@ -19,6 +19,7 @@ extern "system" {
     fn SetCapture(j: Handle) -> Handle;
     fn ReleaseCapture() -> i32;
     fn MonitorFromRect(r: *const Ret, flags: u32) -> Handle;
+    fn GetMonitorInfoW(m: Handle, info: *mut InfoMonitor) -> i32;
     fn SystemParametersInfoW(acao: u32, p: u32, dados: *mut Ret, aviso: u32) -> i32;
 }
 
@@ -32,8 +33,23 @@ const SEM_TAMANHO: u32 = 0x1;
 const SEM_MOVER: u32 = 0x2;
 const SEM_ATIVAR: u32 = 0x10;
 
-const LARGURA: i32 = 116;
-const ALTURA: i32 = 60;
+const MARGEM: i32 = 12;
+const BORDA: i32 = 5;
+const NOME: i32 = 30;
+const COLUNA: i32 = 62;
+const VAO: i32 = 8;
+const LINHA: i32 = 25;
+
+/// O que aparece: um bit para cada item de `METRICAS`. De início, temperatura e uso.
+const PADRAO: u8 = 0b011_011;
+
+#[repr(C)]
+struct InfoMonitor {
+    tamanho: u32,
+    tela: Ret,
+    livre: Ret,
+    flags: u32,
+}
 
 static JANELA: AtomicIsize = AtomicIsize::new(0);
 
@@ -41,15 +57,16 @@ struct Widget {
     janela: Handle,
     /// Janela do ícone, que cuida do menu e do painel.
     bandeja: Handle,
-    /// Guarda a posição e se o widget estava aberto.
+    /// Guarda a posição, a escolha e se o widget estava aberto.
     arquivo: PathBuf,
+    escolha: u8,
     dpi: i32,
     /// Texto normal e número.
     fontes: [Handle; 2],
     /// Onde o mouse segurou a janela, enquanto ela é arrastada.
     agarrado: Option<[i32; 2]>,
-    /// Temperaturas da CPU e da GPU que estão na tela.
-    mostrado: [Option<i32>; 2],
+    /// Valores que estão na tela, na ordem de `METRICAS`.
+    mostrado: Valores,
 }
 
 thread_local! {
@@ -79,9 +96,38 @@ pub unsafe fn alternar(instancia: Handle, bandeja: Handle, log: &Path) {
     }
 }
 
+/// Itens de `METRICAS` à mostra, um por bit. Fechado, nenhum.
+pub fn escolha() -> u8 {
+    com_widget(|w| w.escolha).unwrap_or(0)
+}
+
+/// Põe ou tira um item de `METRICAS`. O último não sai: sobraria uma janela vazia.
+pub unsafe fn trocar(item: usize) {
+    let Some((janela, dpi, nova)) = com_widget(|w| (w.janela, w.dpi, w.escolha ^ 1 << item)) else {
+        return;
+    };
+    if nova == 0 {
+        return;
+    }
+    com_widget(|w| {
+        w.escolha = nova;
+        w.mostrado = valores(nova);
+    });
+    // Cresce para o lado de dentro da tela, sem sair do canto em que está.
+    let (mut r, m) = (Ret::default(), monitor(janela));
+    GetWindowRect(janela, &mut r);
+    let [l, a] = tamanho(nova, dpi);
+    let x = if r.esq + r.dir > m.esq + m.dir { r.dir - l } else { r.esq };
+    let y = if r.topo + r.base > m.topo + m.base { r.base - a } else { r.topo };
+    SetWindowPos(janela, NA_FRENTE, x, y, l, a, SEM_ATIVAR);
+    manter_visivel(janela);
+    InvalidateRect(janela, null(), 0);
+    com_widget(|w| w.guardar(true));
+}
+
 /// Reabre no início do Windows, se estava aberto da última vez.
 pub unsafe fn restaurar(instancia: Handle, bandeja: Handle, log: &Path) {
-    if ler_estado(&arquivo(log)).is_some_and(|e| e.0) {
+    if ler_estado(&arquivo(log)).is_some_and(|e| e.aberto) {
         abrir(instancia, bandeja, log);
     }
 }
@@ -90,24 +136,54 @@ fn arquivo(log: &Path) -> PathBuf {
     log.with_file_name("widget.txt")
 }
 
-fn ler_estado(arquivo: &Path) -> Option<(bool, i32, i32)> {
+#[derive(Debug, PartialEq)]
+struct Estado {
+    aberto: bool,
+    x: i32,
+    y: i32,
+    escolha: u8,
+}
+
+fn ler_estado(arquivo: &Path) -> Option<Estado> {
     interpretar(&fs::read_to_string(arquivo).ok()?)
 }
 
-/// `aberto 1700 40` ou `fechado 1700 40`.
-fn interpretar(texto: &str) -> Option<(bool, i32, i32)> {
+/// `aberto 1700 40 27` ou `fechado 1700 40 27`. A primeira versão não gravava a escolha.
+fn interpretar(texto: &str) -> Option<Estado> {
     let mut partes = texto.split_whitespace();
     let aberto = match partes.next()? {
         "aberto" => true,
         "fechado" => false,
         _ => return None,
     };
-    Some((aberto, partes.next()?.parse().ok()?, partes.next()?.parse().ok()?))
+    let (x, y) = (partes.next()?.parse().ok()?, partes.next()?.parse().ok()?);
+    let escolha = partes.next().and_then(|e| e.parse().ok()).filter(|e| (1..64).contains(e));
+    Some(Estado { aberto, x, y, escolha: escolha.unwrap_or(PADRAO) })
 }
 
-unsafe fn tamanho(janela: Handle) -> [i32; 2] {
-    let s = GetDpiForWindow(janela) as i32;
-    [LARGURA * s / 96, ALTURA * s / 96]
+/// Linhas (CPU, GPU) e colunas (temperatura, uso, consumo) com algo escolhido.
+fn grade(escolha: u8) -> (Vec<usize>, Vec<usize>) {
+    let tem = |i: usize| escolha >> i & 1 != 0;
+    let linhas = (0..2).filter(|l| (0..3).any(|c| tem(l * 3 + c))).collect();
+    let colunas = (0..3).filter(|c| tem(*c) || tem(3 + c)).collect();
+    (linhas, colunas)
+}
+
+fn tamanho(escolha: u8, dpi: i32) -> [i32; 2] {
+    let (linhas, colunas) = grade(escolha);
+    let largura = 2 * MARGEM + NOME - VAO + (COLUNA + VAO) * colunas.len() as i32;
+    let altura = 2 * BORDA + LINHA * linhas.len() as i32;
+    [largura * dpi / 96, altura * dpi / 96]
+}
+
+/// Tela onde a janela está, ou a mais próxima.
+unsafe fn monitor(janela: Handle) -> Ret {
+    let mut r = Ret::default();
+    GetWindowRect(janela, &mut r);
+    let mut info: InfoMonitor = std::mem::zeroed();
+    info.tamanho = std::mem::size_of::<InfoMonitor>() as u32;
+    GetMonitorInfoW(MonitorFromRect(&r, 2), &mut info);
+    info.tela
 }
 
 /// Canto superior direito da tela principal.
@@ -117,12 +193,13 @@ unsafe fn canto(largura: i32) -> [i32; 2] {
     [r.dir - largura - 16, r.topo + 16]
 }
 
-/// Traz de volta o widget que ficou fora da tela, por exemplo ao desligar um monitor.
+/// Traz para dentro da tela o que ficou fora, por exemplo ao desligar um monitor.
 unsafe fn manter_visivel(janela: Handle) {
-    let mut r = Ret::default();
+    let (mut r, m) = (Ret::default(), monitor(janela));
     GetWindowRect(janela, &mut r);
-    if MonitorFromRect(&r, 0).is_null() {
-        let [x, y] = canto(r.dir - r.esq);
+    let x = r.esq.min(m.dir - (r.dir - r.esq)).max(m.esq);
+    let y = r.topo.min(m.base - (r.base - r.topo)).max(m.topo);
+    if (x, y) != (r.esq, r.topo) {
         SetWindowPos(janela, NA_FRENTE, x, y, 0, 0, SEM_TAMANHO | SEM_ATIVAR);
     }
 }
@@ -143,13 +220,14 @@ unsafe fn abrir(instancia: Handle, bandeja: Handle, log: &Path) {
         nome: nome.as_ptr(),
     };
     RegisterClassW(&classe); // falha inofensiva se já registrada
-    let [x, y] = match ler_estado(&arquivo) {
-        Some((_, x, y)) => [x, y],
-        None => canto(LARGURA * GetDpiForSystem() as i32 / 96),
+    let ([x, y], escolha) = match ler_estado(&arquivo) {
+        Some(e) => ([e.x, e.y], e.escolha),
+        None => (canto(tamanho(PADRAO, GetDpiForSystem() as i32)[0]), PADRAO),
     };
+    let [l, a] = tamanho(escolha, 96);
     #[rustfmt::skip]
     let janela = CreateWindowExW(WS_EX, nome.as_ptr(), nome.as_ptr(), WS_POPUP,
-        x, y, LARGURA, ALTURA, null_mut(), null_mut(), instancia, null_mut());
+        x, y, l, a, null_mut(), null_mut(), instancia, null_mut());
     if janela.is_null() {
         return;
     }
@@ -159,23 +237,31 @@ unsafe fn abrir(instancia: Handle, bandeja: Handle, log: &Path) {
         janela,
         bandeja,
         arquivo,
+        escolha,
         dpi: 0,
         fontes: [null_mut(); 2],
         agarrado: None,
-        mostrado: temperaturas(),
+        mostrado: valores(escolha),
     };
-    w.usar_dpi(GetDpiForWindow(janela) as i32);
+    let dpi = GetDpiForWindow(janela) as i32;
+    w.usar_dpi(dpi);
     WIDGET.with(|c| *c.borrow_mut() = Some(w));
     JANELA.store(janela as isize, Ordering::Relaxed);
-    let [l, a] = tamanho(janela);
+    let [l, a] = tamanho(escolha, dpi);
     SetWindowPos(janela, NA_FRENTE, 0, 0, l, a, SEM_MOVER | SEM_ATIVAR);
     manter_visivel(janela);
     ShowWindow(janela, 4); // sem ativar
 }
 
-fn temperaturas() -> [Option<i32>; 2] {
+type Valores = [Option<i32>; 6];
+
+/// Só os escolhidos: mudanças no que não aparece não fazem redesenhar.
+fn valores(escolha: u8) -> Valores {
     let a = painel::ultima().unwrap_or_default();
-    [a.cpu_temp, a.gpu_temp].map(|t| t.map(|t| t.round() as i32))
+    std::array::from_fn(|i| {
+        let valor = (METRICAS[i].campo)(&a).filter(|_| escolha >> i & 1 != 0);
+        valor.map(|v| v.round() as i32)
+    })
 }
 
 fn com_widget<T>(f: impl FnOnce(&mut Widget) -> T) -> Option<T> {
@@ -194,7 +280,7 @@ unsafe extern "system" fn tratar(janela: Handle, msg: u32, w: usize, l: isize) -
         }
         WM_AMOSTRA => {
             com_widget(|w| {
-                let novo = temperaturas();
+                let novo = valores(w.escolha);
                 if novo != w.mostrado {
                     w.mostrado = novo;
                     InvalidateRect(janela, null(), 0);
@@ -239,11 +325,15 @@ unsafe extern "system" fn tratar(janela: Handle, msg: u32, w: usize, l: isize) -
         }
         WM_DISPLAYCHANGE => manter_visivel(janela),
         WM_DPICHANGED => {
-            com_widget(|p| p.usar_dpi((w & 0xffff) as i32));
-            let r = *(l as *const Ret);
-            let [l, a] = tamanho(janela);
-            SetWindowPos(janela, NA_FRENTE, r.esq, r.topo, l, a, SEM_ATIVAR);
-            InvalidateRect(janela, null(), 0);
+            let (dpi, r) = ((w & 0xffff) as i32, *(l as *const Ret));
+            let novo = com_widget(|w| {
+                w.usar_dpi(dpi);
+                tamanho(w.escolha, dpi)
+            });
+            if let Some([l, a]) = novo {
+                SetWindowPos(janela, NA_FRENTE, r.esq, r.topo, l, a, SEM_ATIVAR);
+                InvalidateRect(janela, null(), 0);
+            }
         }
         WM_DESTROY => {
             JANELA.store(0, Ordering::Relaxed);
@@ -279,8 +369,9 @@ impl Widget {
         let mut r = Ret::default();
         unsafe { GetWindowRect(self.janela, &mut r) };
         let estado = if aberto { "aberto" } else { "fechado" };
-        // Sem conseguir gravar, só se perde a posição.
-        let _ = fs::write(&self.arquivo, format!("{estado} {} {}\r\n", r.esq, r.topo));
+        // Sem conseguir gravar, só se perdem a posição e a escolha.
+        let texto = format!("{estado} {} {} {}\r\n", r.esq, r.topo, self.escolha);
+        let _ = fs::write(&self.arquivo, texto);
     }
 
     unsafe fn pintar(&self, tela: Handle) {
@@ -288,16 +379,25 @@ impl Widget {
         GetClientRect(self.janela, &mut r);
         fora_da_tela(tela, r, |dc| {
             preencher(dc, r, CARTAO);
-            let (margem, borda) = (self.px(12), self.px(5));
-            let altura = (r.base - 2 * borda) / 2;
-            for (i, nome) in ["CPU", "GPU"].into_iter().enumerate() {
-                let topo = borda + i as i32 * altura;
-                let linha = Ret { esq: margem, topo, dir: r.dir - margem, base: topo + altura };
-                let quente = self.mostrado[i].is_some_and(|t| t as f32 >= CPU_QUENTE);
-                let numero = self.mostrado[i].map_or("–".into(), |t| format!("{t} °C"));
-                escrever(dc, nome, linha, self.fontes[0], TEXTO_2, 0);
-                let cor = if quente { AVISO } else { TEXTO };
-                escrever(dc, &numero, linha, self.fontes[1], cor, DT_DIREITA);
+            let (linhas, colunas) = grade(self.escolha);
+            for (nl, linha) in linhas.into_iter().enumerate() {
+                let topo = BORDA + nl as i32 * LINHA;
+                let (topo, base) = (self.px(topo), self.px(topo + LINHA));
+                let nome = Ret { esq: self.px(MARGEM), topo, dir: self.px(MARGEM + NOME), base };
+                escrever(dc, ["CPU", "GPU"][linha], nome, self.fontes[0], TEXTO_2, 0);
+                for (nc, coluna) in colunas.iter().enumerate() {
+                    let i = linha * 3 + coluna;
+                    if self.escolha >> i & 1 == 0 {
+                        continue;
+                    }
+                    let esq = MARGEM + NOME + nc as i32 * (COLUNA + VAO);
+                    let lugar = Ret { esq: self.px(esq), topo, dir: self.px(esq + COLUNA), base };
+                    let valor = self.mostrado[i];
+                    let quente = *coluna == 0 && valor.is_some_and(|t| t as f32 >= CPU_QUENTE);
+                    let numero = valor.map_or("–".into(), |v| format!("{v}{}", METRICAS[i].unidade));
+                    let cor = if quente { AVISO } else { TEXTO };
+                    escrever(dc, &numero, lugar, self.fontes[1], cor, DT_DIREITA);
+                }
             }
         });
     }
@@ -309,11 +409,23 @@ mod testes {
 
     #[test]
     fn le_o_estado_guardado_e_recusa_o_que_nao_entende() {
-        assert_eq!(interpretar("aberto 1700 40\r\n"), Some((true, 1700, 40)));
+        let estado = |aberto, x, y, escolha| Some(Estado { aberto, x, y, escolha });
         // Um monitor à esquerda do principal tem coordenadas negativas.
-        assert_eq!(interpretar("fechado -300 12"), Some((false, -300, 12)));
+        assert_eq!(interpretar("fechado -300 12 9\r\n"), estado(false, -300, 12, 9));
+        // Sem escolha (primeira versão) ou com uma impossível, vale a padrão.
+        for texto in ["aberto 1700 40", "aberto 1700 40 0", "aberto 1700 40 64"] {
+            assert_eq!(interpretar(texto), estado(true, 1700, 40, PADRAO));
+        }
         for ruim in ["", "aberto", "aberto 10", "aberto x y", "outro 1 2"] {
             assert_eq!(interpretar(ruim), None);
         }
+    }
+
+    #[test]
+    fn tamanho_acompanha_a_escolha() {
+        assert_eq!(tamanho(0b001_001, 96), [116, 60]); // as duas temperaturas
+        assert_eq!(tamanho(0b000_010, 96), [116, 35]); // só o uso da CPU
+        assert_eq!(tamanho(0b111_111, 96), [256, 60]);
+        assert_eq!(grade(0b001_010), (vec![0, 1], vec![0, 1])); // itens em colunas diferentes
     }
 }

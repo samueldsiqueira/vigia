@@ -12,7 +12,7 @@ que as últimas leituras sobrevivam a uma queda de energia.
 
 - **Fica no ícone perto do relógio**, sem janela aberta. Dois cliques abrem o painel.
 - **Painel ao vivo** com os últimos 5 minutos. Passe o mouse para ver cada segundo.
-- **Widget sempre à frente**, opcional, com a temperatura da CPU e da GPU.
+- **Widget sempre à frente**, opcional: você escolhe entre temperatura, uso e consumo.
 - **Lista de subidas** gravadas. Clique em uma para rever os gráficos daquele momento.
 - **Destaca as subidas interrompidas**: se o registro parou no meio, o PC pode ter caído ali.
 - **Gasta pouco**: nos testes, cerca de 0,2% da CPU e 23 MB de memória.
@@ -64,11 +64,14 @@ monitor. Fechar a janela do painel não para o monitoramento.
 ### Widget
 
 No menu do ícone, **Mostrar widget** liga e desliga uma janelinha que fica à frente das
-outras com as temperaturas.
+outras. De início, mostra a temperatura e o uso da CPU e da GPU.
 
-- Arraste para mudar de lugar. A posição é lembrada, e ele volta sozinho com o Windows.
+- Em **Widget mostra**, marque o que quer ver: temperatura, uso e consumo de cada uma. O
+  tamanho se ajusta, e pelo menos um item fica sempre marcado.
+- Arraste para mudar de lugar. A posição e a escolha são lembradas, e ele volta sozinho com o
+  Windows.
 - Dois cliques abrem o painel; o botão direito mostra o mesmo menu do ícone.
-- O número fica amarelo a partir de 80 °C.
+- A temperatura fica amarela a partir de 80 °C.
 - Em jogos, use o modo **janela sem bordas**. Em tela cheia exclusiva, o jogo cobre o widget.
 
 ### Quando ele grava

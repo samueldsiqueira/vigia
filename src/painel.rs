@@ -174,18 +174,18 @@ const LATERAL: i32 = 250;
 const ITEM: i32 = 54;
 const TOPO_LISTA: i32 = 46;
 
-struct Metrica {
-    titulo: &'static str,
-    unidade: &'static str,
-    campo: fn(&Amostra) -> Option<f32>,
+pub struct Metrica {
+    pub titulo: &'static str,
+    pub unidade: &'static str,
+    pub campo: fn(&Amostra) -> Option<f32>,
     min: f32,
     max: f32,
     cor: u32,
 }
 
-/// CPU na linha de cima, GPU na de baixo.
+/// CPU na linha de cima, GPU na de baixo. O widget grava a escolha por esta ordem.
 #[rustfmt::skip]
-static METRICAS: [Metrica; 6] = [
+pub static METRICAS: [Metrica; 6] = [
     Metrica { titulo: "Temperatura da CPU", unidade: " °C", campo: |a| a.cpu_temp, min: 20.0, max: 100.0, cor: COR_CPU },
     Metrica { titulo: "Uso da CPU", unidade: "%", campo: |a| a.cpu_uso, min: 0.0, max: 100.0, cor: COR_CPU },
     Metrica { titulo: "Consumo da CPU", unidade: " W", campo: |a| a.cpu_watts, min: 0.0, max: 100.0, cor: COR_CPU },
