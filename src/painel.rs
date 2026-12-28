@@ -215,6 +215,13 @@ pub unsafe fn preencher(dc: Handle, r: Ret, cor: u32) {
     FillRect(dc, &r, GetStockObject(18)); // DC_BRUSH
 }
 
+pub unsafe fn arredondado(dc: Handle, r: Ret, cor: u32, raio: i32) {
+    SetDCBrushColor(dc, rgb(cor));
+    SelectObject(dc, GetStockObject(18)); // DC_BRUSH
+    SelectObject(dc, GetStockObject(8)); // NULL_PEN
+    RoundRect(dc, r.esq, r.topo, r.dir, r.base, raio, raio);
+}
+
 /// Desenha fora da tela e copia de uma vez, para não piscar.
 pub unsafe fn fora_da_tela(tela: Handle, r: Ret, desenhar: impl FnOnce(Handle)) {
     let dc = CreateCompatibleDC(tela);
@@ -516,11 +523,7 @@ impl Painel {
     }
 
     unsafe fn cartao(&self, dc: Handle, r: Ret, cor: u32) {
-        SetDCBrushColor(dc, rgb(cor));
-        SelectObject(dc, GetStockObject(18)); // DC_BRUSH
-        SelectObject(dc, GetStockObject(8)); // NULL_PEN
-        let raio = self.px(12);
-        RoundRect(dc, r.esq, r.topo, r.dir, r.base, raio, raio);
+        arredondado(dc, r, cor, self.px(12));
     }
 
     unsafe fn pintar(&self, tela: Handle) {

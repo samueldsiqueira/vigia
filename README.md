@@ -71,7 +71,16 @@ outras. De início, mostra a temperatura e o uso da CPU e da GPU.
 - Arraste para mudar de lugar. A posição e a escolha são lembradas, e ele volta sozinho com o
   Windows.
 - Dois cliques abrem o painel; o botão direito mostra o mesmo menu do ícone.
-- A temperatura fica amarela a partir de 80 °C.
+- A temperatura muda de cor conforme sobe:
+
+  | Cor | CPU | GPU |
+  |---|---|---|
+  | Verde | até 59 °C | até 59 °C |
+  | Amarelo | 60 a 74 °C | 60 a 69 °C |
+  | Laranja | 75 a 84 °C | 70 a 79 °C |
+  | Fundo vermelho | 85 °C ou mais | 80 °C ou mais |
+
+
 - Em jogos, use o modo **janela sem bordas**. Em tela cheia exclusiva, o jogo cobre o widget.
 
 ### Quando ele grava

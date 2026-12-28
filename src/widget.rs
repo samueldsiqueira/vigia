@@ -7,7 +7,6 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicIsize, Ordering};
 
 use crate::bandeja::{self, ClasseJanela, Handle, WM_ICONE, WM_LBUTTONDBLCLK, WM_RBUTTONUP};
-use crate::detector::CPU_QUENTE;
 use crate::painel::{self, *};
 use crate::sensores::wide;
 
@@ -42,6 +41,22 @@ const LINHA: i32 = 25;
 
 /// O que aparece: um bit para cada item de `METRICAS`. De início, temperatura e uso.
 const PADRAO: u8 = 0b011_011;
+
+const FRIA: u32 = 0x4CC38A;
+const MORNA: u32 = 0xFFD43B;
+const ALTA: u32 = 0xFF8A1F;
+const QUENTE: u32 = 0xD92D20;
+/// Em °C, onde começam o amarelo, o laranja e o vermelho: CPU e GPU.
+const FAIXAS: [[i32; 3]; 2] = [[60, 75, 85], [60, 70, 80]];
+
+fn cor_da_temperatura(t: i32, [morna, alta, quente]: [i32; 3]) -> u32 {
+    match t {
+        _ if t >= quente => QUENTE,
+        _ if t >= alta => ALTA,
+        _ if t >= morna => MORNA,
+        _ => FRIA,
+    }
+}
 
 #[repr(C)]
 struct InfoMonitor {
@@ -393,9 +408,25 @@ impl Widget {
                     let esq = MARGEM + NOME + nc as i32 * (COLUNA + VAO);
                     let lugar = Ret { esq: self.px(esq), topo, dir: self.px(esq + COLUNA), base };
                     let valor = self.mostrado[i];
-                    let quente = *coluna == 0 && valor.is_some_and(|t| t as f32 >= CPU_QUENTE);
                     let numero = valor.map_or("–".into(), |v| format!("{v}{}", METRICAS[i].unidade));
-                    let cor = if quente { AVISO } else { TEXTO };
+                    let cor = match valor {
+                        Some(t) if *coluna == 0 => cor_da_temperatura(t, FAIXAS[linha]),
+                        _ => TEXTO,
+                    };
+                    let cor = if cor == QUENTE {
+                        // Fundo cheio: dá para notar sem olhar direto para o widget.
+                        let fresta = self.px(1);
+                        let fundo = Ret {
+                            esq: lugar.esq,
+                            topo: topo + fresta,
+                            dir: lugar.dir + self.px(5),
+                            base: base - fresta,
+                        };
+                        arredondado(dc, fundo, QUENTE, self.px(8));
+                        0xFFFFFF
+                    } else {
+                        cor
+                    };
                     escrever(dc, &numero, lugar, self.fontes[1], cor, DT_DIREITA);
                 }
             }
@@ -419,6 +450,14 @@ mod testes {
         for ruim in ["", "aberto", "aberto 10", "aberto x y", "outro 1 2"] {
             assert_eq!(interpretar(ruim), None);
         }
+    }
+
+    #[test]
+    fn cor_muda_no_comeco_de_cada_faixa() {
+        let cores = |ts: [i32; 6], f| ts.map(|t| cor_da_temperatura(t, f));
+        let esperado = [FRIA, MORNA, MORNA, ALTA, ALTA, QUENTE];
+        assert_eq!(cores([59, 60, 74, 75, 84, 85], FAIXAS[0]), esperado);
+        assert_eq!(cores([59, 60, 69, 70, 79, 80], FAIXAS[1]), esperado);
     }
 
     #[test]
