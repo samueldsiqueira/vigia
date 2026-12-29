@@ -1,4 +1,4 @@
 /target
 *.exe
 *.log
-instalador/redist/
+!instalador/redist/PawnIO_setup.exe
