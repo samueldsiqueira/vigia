@@ -71,8 +71,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File instalador\montar.ps1
 
 Isso gera `Vigia-<versão>-instalador.exe`, que não exige Rust nem Visual C++ em quem recebe.
 Ele faz o mesmo que o `instalar.ps1`, cria um atalho no Menu Iniciar e aparece em
-**Aplicativos instalados**. Em processadores que não são Intel, pula o PawnIO. A conta do
-Windows em que ele é instalado precisa ser de administrador.
+**Aplicativos instalados**. O PawnIO 2.2.0 vem embutido nele: o `montar.ps1` baixa o
+instalador do PawnIO do GitHub oficial e confere o SHA-256, e quem recebe não precisa de
+internet nem vê outra janela, porque ele é instalado em silêncio junto com o Vigia. Em
+processadores que não são Intel, pula o PawnIO. A conta do Windows em que ele é instalado
+precisa ser de administrador.
 
 ## Uso
 
@@ -150,7 +153,8 @@ confirmar o horário.
   instalado em `Program Files`, onde programas comuns não conseguem trocar o executável.
 - **Só lê sensores.** O módulo do PawnIO também permite alterar alguns ajustes do
   processador, mas o Vigia nunca chama essa função.
-- **Não usa a internet.** Só o instalador baixa o PawnIO.
+- **Não usa a internet.** Só o `instalar.ps1` baixa o PawnIO; o instalador `.exe` já o traz
+  embutido.
 - **O executável não tem assinatura digital**, então o Windows pode mostrar um aviso.
 - Alguns antitrapaças de jogos podem não aceitar drivers desse tipo.
 
@@ -210,3 +214,5 @@ também podem usá-lo.
 
 [MIT](LICENSE). O módulo `modulos/IntelMSR.bin` é de namazso e segue a LGPL 2.1 ou
 posterior: veja [modulos/README.md](modulos/README.md).
+O instalador `.exe` leva junto o instalador do [PawnIO](https://github.com/namazso/PawnIO),
+que segue a GPL 2 ou posterior; a licença dele fica em `licencas\PawnIO-GPL.txt`, na pasta do Vigia.

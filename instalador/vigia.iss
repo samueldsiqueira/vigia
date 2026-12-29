@@ -26,14 +26,15 @@ WizardStyle=modern
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [Messages]
-pt.WelcomeLabel2=O Vigia registra temperatura, uso e consumo do processador e da placa de vídeo, e inicia junto com o Windows.%n%nPara ler a temperatura de processadores Intel, ele usa o driver PawnIO. Se ainda não houver um neste PC, ele será baixado do GitHub oficial e a instalação dele vai abrir em outra janela.%n%nAlguns antitrapaças de jogos podem não aceitar esse driver.
+pt.WelcomeLabel2=O Vigia registra temperatura, uso e consumo do processador e da placa de vídeo, e inicia junto com o Windows.%n%nPara ler a temperatura de processadores Intel, ele usa o driver PawnIO, que vem junto com este instalador. Se ainda não houver um neste PC, ele será instalado junto com o Vigia.%n%nAlguns antitrapaças de jogos podem não aceitar esse driver.
 
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}\licencas"; DestName: "Vigia.txt"; Flags: ignoreversion
 Source: "..\modulos\COPYING"; DestDir: "{app}\licencas"; DestName: "IntelMSR-LGPL.txt"; Flags: ignoreversion
 Source: "..\modulos\README.md"; DestDir: "{app}\licencas"; DestName: "IntelMSR-origem.txt"; Flags: ignoreversion
-Source: "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe"; DestDir: "{tmp}"; DestName: "PawnIO_setup.exe"; ExternalSize: 3410960; Hash: "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032"; Flags: external download ignoreversion; Check: PrecisaPawnIO
+Source: "redist\PawnIO_setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall ignoreversion; Check: PrecisaPawnIO
+Source: "redist\PawnIO-GPL.txt"; DestDir: "{app}\licencas"; DestName: "PawnIO-GPL.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Vigia"; Filename: "{app}\vigia.exe"
@@ -88,8 +89,9 @@ procedure InstalarPawnIO;
 var
   Codigo: Integer;
 begin
-  WizardForm.StatusLabel.Caption := 'Conclua a instalação do PawnIO na outra janela...';
-  Exec(ExpandConstant('{tmp}\PawnIO_setup.exe'), '', '', SW_SHOWNORMAL, ewWaitUntilTerminated, Codigo);
+  WizardForm.StatusLabel.Caption := 'Instalando o driver PawnIO...';
+  { -install -silent: instala sem abrir a janela do PawnIO. }
+  Exec(ExpandConstant('{tmp}\PawnIO_setup.exe'), '-install -silent', '', SW_HIDE, ewWaitUntilTerminated, Codigo);
   if PrecisaPawnIO then
     SuppressibleMsgBox('O PawnIO não foi instalado. O Vigia vai funcionar, mas sem a temperatura do processador.' + #13#10#13#10 +
       'Para incluir depois, rode este instalador de novo.', mbInformation, MB_OK, IDOK);
