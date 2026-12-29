@@ -34,6 +34,12 @@ que as últimas leituras sobrevivam a uma queda de energia.
 
 ## Instalação
 
+Baixe o `Vigia-<versão>-instalador.exe` na
+[página de downloads](https://github.com/samueldsiqueira/vigia/releases/latest) e abra-o. O
+Windows pode avisar que o aplicativo não é reconhecido, porque ele não tem assinatura digital.
+
+### Compilando você mesmo
+
 Na pasta do projeto, compile:
 
 ```powershell
@@ -54,6 +60,19 @@ O [instalador](instalar.ps1):
 3. cria a tarefa **Vigia** no Agendador, para iniciar com o Windows.
 
 Para atualizar, compile e rode o instalador de novo. O log é mantido.
+
+### Instalador para outros PCs
+
+Com o [Inno Setup](https://jrsoftware.org/isinfo.php) 6.5 ou mais novo instalado:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File instalador\montar.ps1
+```
+
+Isso gera `Vigia-<versão>-instalador.exe`, que não exige Rust nem Visual C++ em quem recebe.
+Ele faz o mesmo que o `instalar.ps1`, cria um atalho no Menu Iniciar e aparece em
+**Aplicativos instalados**. Em processadores que não são Intel, pula o PawnIO. A conta do
+Windows em que ele é instalado precisa ser de administrador.
 
 ## Uso
 
@@ -172,7 +191,11 @@ curto ou defina `CARGO_TARGET_DIR`.
 
 ## Desinstalar
 
-Em um PowerShell aberto como administrador. O último comando apaga também o log:
+Se usou o instalador `.exe`, remova o Vigia em **Aplicativos instalados**. Ele pergunta se deve
+apagar também o log.
+
+Se usou o `instalar.ps1`, abra um PowerShell como administrador. O último comando apaga também
+o log:
 
 ```powershell
 Stop-Process -Name vigia
